@@ -15,3 +15,7 @@ publish: true
 - [[seo-how-it-works|SEO 是怎么运作的]] —— 爬取、索引、服务三步
 - [[shopify-view-cart-button|Shopify 购物车按钮配色]]
 - [[youtube-grid-css|YouTube 网格布局 CSS]]
+
+## 本站
+
+- [[how-i-write-notes|记笔记和发布的流程]] —— 这个站点是怎么写、怎么上线的
