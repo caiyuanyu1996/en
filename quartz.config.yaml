@@ -205,7 +205,8 @@ plugins:
     enabled: true
     options:
       links:
-        GitHub: https://github.com/caiyuanyu1996
+        "博客": https://caiyuanyu.cc
+        "GitHub": https://github.com/caiyuanyu1996
     layout:
       position: footer
       priority: 50

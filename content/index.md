@@ -4,6 +4,8 @@ publish: true
 ---
 按主题往下走，每一篇都能顺着链接跳转，也能从页面底部的反向链接走回来。
 
+这里是我的 Obsidian 笔记库，正式的长文和作品在 [caiyuanyu.cc](https://caiyuanyu.cc)。
+
 ## 广告投放
 
 - [[google-ads-moc|Google Ads 知识地图]] —— 标签、事件、跟踪模板、转化价值，一条完整的追踪链
