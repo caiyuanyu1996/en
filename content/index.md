@@ -10,6 +10,10 @@ publish: true
 
 - [[google-ads-moc|Google Ads 知识地图]] —— 标签、事件、跟踪模板、转化价值，一条完整的追踪链
 
+## WordPress
+
+- [[wordpress-moc|WordPress 知识地图]] —— ACF、MFB、CBB 三层分工，区块 JSON 的坑，菜单维护
+
 ## 技术
 
 - [[seo-how-it-works|SEO 是怎么运作的]] —— 爬取、索引、服务三步
