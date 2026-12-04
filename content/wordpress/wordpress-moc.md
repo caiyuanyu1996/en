@@ -21,7 +21,13 @@ caiyuanyu.cc 这个站从手搓 Gutenberg 区块搭首页，到现在能稳定�
 ## 模板与排版
 
 - [[fse-block-json-pitfalls|手写区块 JSON 的四个坑]] —— 背景色、属性顺序、contentSize
+- [[archive-swap-loop-item|归档模板换卡片]] —— 只动循环项，别动 inherit
 - [[max-mega-menu-ops|Max Mega Menu 的维护与急救]] —— 样式丢失、菜单排序改层级
+
+## 实例
+
+- [[word-root-card|词根卡：一套字段做三种尺寸]] —— 从字段到 CBB 母体的完整例子
+- [[pattern-practice|Pattern 练习册：23 个版式怎么练]] —— 卡壳时先练手，别先想架构
 
 ## 方法
 
