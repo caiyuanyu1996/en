@@ -1434,18 +1434,50 @@ header h1 {
       window.__graphApps.push(app);
     }
   }
+  function wrapAppClass(origApp) {
+    if (!origApp || origApp.__wrapped) return origApp
+    function Wrapped() {
+      var app = Reflect.construct(origApp, arguments)
+      // Do NOT read app.canvas before init() resolves: the v8 canvas getter dereferences the
+      // not-yet-created renderer and throws. Retain the reference only inside the init wrapper.
+      if (app && typeof app.init === "function") {
+        var origInit = app.init.bind(app)
+        app.init = function (opts) {
+          return origInit(opts).then(function () {
+            retain(app)
+            return app
+          })
+        }
+      }
+      return app
+    }
+    Wrapped.prototype = origApp.prototype
+    Object.setPrototypeOf(Wrapped, origApp)
+    Wrapped.__wrapped = true
+    return Wrapped
+  }
   function assignPixi(mod) {
     // Copy the frozen ESM namespace into a plain mutable object so downstream code can replace
     // exports; the namespace itself rejects property writes ("Cannot assign to property
-    // 'Application' of [object Module]"). The raw v8 Application class is kept as-is: wrapping it
-    // with a subclass breaks Reflect.construct / init, and retention of the app reference is done
-    // by the label patch walking the retained apps list after init resolves.
+    // 'Application' of [object Module]").
     var P = Object.keys(mod || {}).reduce(function (acc, k) {
       acc[k] = mod[k]
       return acc
     }, {})
+    P.Application = wrapAppClass(P.Application)
     window.PIXI = P
   }
+  // The graph plugin loads its own pinned pixi.min.js classic script after our ESM assignment; that
+  // classic build overwrites window.PIXI with its own global. Re-apply the retention wrapper to
+  // whatever Application lands on window.PIXI whenever it changes, so either code path retains apps.
+  (function watchPinned() {
+    var iv = setInterval(function () {
+      var P = window.PIXI
+      if (P && P.Application && !P.Application.__wrapped) {
+        window.PIXI.Application = wrapAppClass(P.Application)
+      }
+    }, 100)
+  })()
   function assignD3(mod) {
     // d3 ESM namespace is frozen too; copy onto a plain object so downstream plugins that mutate
     // d3 properties do not hit "[object Module]" assignment errors.
@@ -1455,17 +1487,6 @@ header h1 {
     }, {})
     window.d3 = D
   }
-  // Poll only to retain references once our own ESM assignments have landed; do not re-copy a
-  // possibly broken global back over the plain-object globals.
-  (function watch() {
-    var seen = false;
-    var iv = setInterval(function () {
-      if (window.d3 && window.PIXI) {
-        seen = true;
-        clearInterval(iv);
-      }
-    }, 120);
-  })();
   import("https://cdn.jsdelivr.net/npm/d3@7.9.2/+esm").then(assignD3).catch(function () {});
   import("https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/+esm").then(assignPixi).catch(function () {});
 })();
