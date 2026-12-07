@@ -110,17 +110,18 @@ export function pageResources(
     }
   })
 
-  const contentIndexPath = joinSegments(baseDir, "static/contentIndex.json")
   // static/contentIndex.json is emitted by the content-index plugin, which may be disabled.
   // Resolve to an empty index instead of rejecting so consumers (search, explorer, graph, …)
   // degrade gracefully rather than throwing uncaught errors on every page.
+  // Fetch the index through the absolute quartzStaticUrl instead of a baseDir-relative path: under
+  // SPA navigation a relative "../static/..." resolves against the deep route (e.g. /wordpress/…),
+  // which 404s and returns the SPA HTML, leaving every index-backed plugin (explorer, graph, search)
+  // with an empty set.
   const contentIndexScript =
-    `const fetchData = fetch("${contentIndexPath}")` +
+    `window.quartzStaticUrl = new URL(${JSON.stringify(joinSegments(baseDir, "static") + "/")}, location.href).href;` +
+    `const fetchData = fetch(new URL("contentIndex.json", window.quartzStaticUrl))` +
     `.then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })` +
-    `.catch(e => { console.warn("[Quartz] Could not load ${contentIndexPath} (" + e.message + "); is configuration.contentIndex disabled?"); return {} });` +
-    // Absolute URL of static/ (plugin assets live in static/plugins/<to>). Resolved once on the
-    // first page, so it stays valid across SPA navigations.
-    `window.quartzStaticUrl = new URL(${JSON.stringify(joinSegments(baseDir, "static") + "/")}, location.href).href` +
+    `.catch(e => { console.warn("[Quartz] Could not load contentIndex.json (" + e.message + "); is configuration.contentIndex disabled?"); return {} });` +
     slugOptionsScript()
 
   const resources: StaticResources = {

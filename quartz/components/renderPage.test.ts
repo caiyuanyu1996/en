@@ -519,6 +519,7 @@ describe("pageResources", () => {
         location: { href: "https://x/" },
         URL,
       })
+      page.window = page
       vm.runInContext(script.replace("window.", "globalThis."), page)
       const set = vm.runInContext(
         `JSON.stringify(globalThis[Symbol.for("@quartz-community/utils/slugOptions")])`,
@@ -555,13 +556,23 @@ describe("pageResources", () => {
     }
   })
 
-  test("contentIndex path reflects baseDir", () => {
+  test("contentIndex is fetched via the absolute quartzStaticUrl", () => {
     const withPrefix = pageResources("/quartz" as FullSlug, emptyResources)
     const inlineJs = withPrefix.js.find((j) => j.contentType === "inline" && "script" in j)
     assert.ok(inlineJs && "script" in inlineJs)
+    // The baseDir prefix still seeds quartzStaticUrl, but the fetch goes through that absolute
+    // global so deep SPA routes do not resolve the index relative to their own path.
     assert.ok(
-      inlineJs.script.includes("/quartz/static/contentIndex.json"),
-      `expected contentIndex fetch to include /quartz/ prefix, got: ${inlineJs.script}`,
+      inlineJs.script.includes("quartzStaticUrl"),
+      `expected quartzStaticUrl to seed the index fetch, got: ${inlineJs.script}`,
+    )
+    assert.ok(
+      inlineJs.script.includes('new URL("contentIndex.json", window.quartzStaticUrl)'),
+      `expected index fetched from quartzStaticUrl, got: ${inlineJs.script}`,
+    )
+    assert.ok(
+      inlineJs.script.includes("/quartz/static/"),
+      `expected quartzStaticUrl to keep the /quartz/ prefix, got: ${inlineJs.script}`,
     )
 
     const withoutPrefix = pageResources("." as FullSlug, emptyResources)

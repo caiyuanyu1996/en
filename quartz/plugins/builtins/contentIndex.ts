@@ -371,34 +371,45 @@ const graphDepsGlobal: string = `
     }
   }
   function assignPixi(mod) {
-    var P = mod;
+    // Copy the frozen ESM namespace into a plain mutable object so the Application wrapper can
+    // replace the constructor; the namespace itself rejects property writes ("Cannot assign to
+    // property 'Application' of [object Module]").
+    var P = Object.keys(mod || {}).reduce(function (acc, k) {
+      acc[k] = mod[k]
+      return acc
+    }, {})
     if (P && P.Application && !P.Application.__wrapped) {
-      var Orig = P.Application;
+      var Orig = P.Application
       function Wrapped() {
-        var app = Orig.apply(this, arguments);
-        retain(app);
-        return app;
+        var app = Orig.apply(this, arguments)
+        retain(app)
+        return app
       }
-      Wrapped.prototype = Orig.prototype;
-      Object.setPrototypeOf(Wrapped, Orig);
-      Wrapped.__wrapped = true;
-      P.Application = Wrapped;
+      Wrapped.prototype = Orig.prototype
+      Object.setPrototypeOf(Wrapped, Orig)
+      Wrapped.__wrapped = true
+      P.Application = Wrapped
     }
-    window.PIXI = P;
+    window.PIXI = P
   }
   function assignD3(mod) {
-    window.d3 = mod;
+    // d3 ESM namespace is frozen too; copy onto a plain object so downstream plugins that mutate
+    // d3 properties do not hit "[object Module]" assignment errors.
+    var D = Object.keys(mod || {}).reduce(function (acc, k) {
+      acc[k] = mod[k]
+      return acc
+    }, {})
+    window.d3 = D
   }
-  // Poll until the graph's own classic loader exposes globals, then keep a retained reference.
+  // Poll only to retain references once our own ESM assignments have landed; do not re-copy a
+  // possibly broken global back over the plain-object globals.
   (function watch() {
     var seen = false;
     var iv = setInterval(function () {
-      if (window.d3) assignD3(window.d3);
-      if (window.PIXI) {
-        assignPixi(window.PIXI);
+      if (window.d3 && window.PIXI) {
         seen = true;
+        clearInterval(iv);
       }
-      if (seen) clearInterval(iv);
     }, 120);
   })();
   import("https://cdn.jsdelivr.net/npm/d3@7.9.2/+esm").then(assignD3).catch(function () {});
