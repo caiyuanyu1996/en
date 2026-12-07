@@ -76,6 +76,6 @@ taxonomy-*     → Taxonomy / Term 归档
 
 ## 相关笔记
 
-- [[archive-swap-loop-item|归档模板：把循环项换成自己的卡片]]
-- [[query-loop-native-vs-cbb|原生 Query Loop 与 CBB 版]]
-- [[post-type-taxonomy-url|CPT、Taxonomy 与 URL / Rewrite]]
+- [[archive-swap-item|归档模板：把循环项换成自己的卡片]]
+- [[query-loop-cbb|原生 Query Loop 与 CBB 版]]
+- [[pt-taxonomy-url|CPT、Taxonomy 与 URL / Rewrite]]

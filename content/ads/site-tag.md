@@ -36,4 +36,4 @@ tags:
 - 找 Google tag ID：https://www.youtube.com/watch?v=pmENn6rrDPs
 - 官方播放列表：https://www.youtube.com/playlist?list=PLI5YfMzCfRtZs_2SypnheSkr8PMi4ZhbI
 
-回到 [[google-ads-moc]]。
+回到 [[ads-moc]]。

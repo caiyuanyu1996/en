@@ -36,6 +36,6 @@ tags:
 
 ## 完整链路
 
-[[global-site-tag]] 管代码触发 → [[event-tag]] 记转化 → 跟踪模板把点击信息注入网址 → 分析工具读取。
+[[site-tag]] 管代码触发 → [[event-tag]] 记转化 → 跟踪模板把点击信息注入网址 → 分析工具读取。
 
-回到 [[google-ads-moc]]。
+回到 [[ads-moc]]。

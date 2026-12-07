@@ -19,4 +19,4 @@ tags:
 
 价值的前提是转化先数对，见 [[event-tag]]；来源归因见 [[tracking-template]]。
 
-回到 [[google-ads-moc]]。
+回到 [[ads-moc]]。

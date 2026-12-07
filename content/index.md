@@ -8,18 +8,18 @@ publish: true
 
 ## 广告投放
 
-- [[google-ads-moc|Google Ads 知识地图]] —— 标签、事件、跟踪模板、转化价值，一条完整的追踪链
+- [[ads-moc|Google Ads 知识地图]] —— 标签、事件、跟踪模板、转化价值，一条完整的追踪链
 
 ## WordPress
 
-- [[wordpress-moc|WordPress 知识地图]] —— ACF、MFB、CBB 三层分工，区块 JSON 的坑，菜单维护
+- [[wp-moc|WordPress 知识地图]] —— ACF、MFB、CBB 三层分工，区块 JSON 的坑，菜单维护
 
 ## 技术
 
-- [[seo-how-it-works|SEO 是怎么运作的]] —— 爬取、索引、服务三步
-- [[shopify-view-cart-button|Shopify 购物车按钮配色]]
-- [[youtube-grid-css|YouTube 网格布局 CSS]]
+- [[seo-basics|SEO 是怎么运作的]] —— 爬取、索引、服务三步
+- [[cart-button|Shopify 购物车按钮配色]]
+- [[grid-css|YouTube 网格布局 CSS]]
 
 ## 本站
 
-- [[how-i-write-notes|记笔记和发布的流程]] —— 这个站点是怎么写、怎么上线的
+- [[write-notes|记笔记和发布的流程]] —— 这个站点是怎么写、怎么上线的

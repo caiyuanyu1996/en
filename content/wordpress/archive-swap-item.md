@@ -33,7 +33,7 @@ Query（inherit: true，每页 10 条）
 - 卡片上的字段读的是**每篇自己的**数据（不是同一段文字）；
 - 点进两个不同的分类词条，列表内容确实不同。
 
-第三条是验 `inherit` 是否还活着——见 [[query-loop-native-vs-cbb|Query Loop 那篇]]。
+第三条是验 `inherit` 是否还活着——见 [[query-loop-cbb|Query Loop 那篇]]。
 
 ## 想加二级推荐位
 

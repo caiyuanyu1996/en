@@ -90,5 +90,5 @@ WP 默认给 public term 生成 term 归档 URL，但不自动生成“整个 ta
 
 ## 相关笔记
 
-- [[acf-cpt-taxonomy|ACF、CPT 与分类法：谁定义结构]]
+- [[cpt-taxonomy|ACF、CPT 与分类法：谁定义结构]]
 - [[template-hierarchy|模板层级与 Add Template 行为]]

@@ -18,8 +18,8 @@ tags:
 
 ## 和全局标签的关系
 
-- 全局标签：每个账户一个，见 [[global-site-tag]]
+- 全局标签：每个账户一个，见 [[site-tag]]
 - 事件标签：每个转化动作一个
 - 想分清是哪个关键词带来的，还要靠 [[tracking-template]]
 
-回到 [[google-ads-moc]]。
+回到 [[ads-moc]]。

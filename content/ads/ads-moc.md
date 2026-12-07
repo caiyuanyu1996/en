@@ -13,7 +13,7 @@ tags:
 
 ## 一、埋点：先能数
 
-- [[global-site-tag|全局站点标签（Google tag）]] —— 每个账户一次，cookie 记住广告点击
+- [[site-tag|全局站点标签（Google tag）]] —— 每个账户一次，cookie 记住广告点击
 - [[event-tag|事件标签（event tag）]] —— 每个转化动作一个，替换旧的 conversion tag
 
 ## 二、归因：再能分
