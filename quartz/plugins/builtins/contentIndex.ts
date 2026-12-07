@@ -347,6 +347,24 @@ export const ContentIndex: QuartzEmitterPlugin<ContentIndexConfig> = (userOpts) 
   }
 
 /**
+ * The bundled graph plugin loads its d3/pixi deps from jsDelivr with a classic `<script>` tag,
+ * but the pinned builds are bare ESM/global-free bundles, so `window.d3` / `window.PIXI` stay
+ * undefined and the graph bails out with "Graph could not load". This module script runs in the
+ * `<head>` before the graph's own afterDOMReady script, imports the ESM builds and assigns them
+ * to the globals the graph reads. A module import is evaluated before any classic afterDOMReady
+ * script in body order.
+ */
+const graphDepsGlobal: string = `
+Promise.all([
+  import("https://cdn.jsdelivr.net/npm/d3@7.9.2/+esm"),
+  import("https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/+esm"),
+]).then(function (mods) {
+  window.d3 = mods[0];
+  window.PIXI = mods[1];
+});
+`
+
+/**
  * Postscript that forces every graph node label to stay visible.
  *
  * The bundled graph plugin only creates/shows a PIXI text label inside its tick loop when the
@@ -400,6 +418,12 @@ const alwaysShowGraphLabels: string = `
     partialEmit: (ctx, content) => emitAll(ctx, content),
     externalResources: () => ({
       js: [
+        {
+          loadTime: "beforeDOMReady",
+          contentType: "inline",
+          spaPreserve: true,
+          script: graphDepsGlobal,
+        },
         {
           loadTime: "afterDOMReady",
           contentType: "inline",
