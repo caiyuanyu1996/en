@@ -1427,23 +1427,62 @@ header h1 {
     </channel>
   </rss>`}function serializeContentIndex(idx){let simplified=Object.fromEntries(Array.from(idx).map(([slug,{date,description:_description,...rest}])=>date instanceof Date&&!isNaN(date.getTime())&&!buildTimeDates.has(date)?[slug,frontmatterDates.has(date)?{...rest,date:date.toISOString(),dateFromFrontmatter:!0}:{...rest,date:date.toISOString()}]:[slug,rest]));return JSON.stringify(simplified)}var contentIndexDefaults,CORE_CONTENT_INDEX_FIELDS,warned,buildTimeDates,frontmatterDates,ContentIndex,init_contentIndex=__esm({"quartz/plugins/builtins/contentIndex.ts"(){"use strict";init_dates();init_escape();init_i18n();init_path();contentIndexDefaults={enableSiteMap:!0,enableRSS:!0,rssLimit:10,rssFullHtml:!1,rssSlug:"index",includeEmptyFiles:!0};__name(slugLabel,"slugLabel");CORE_CONTENT_INDEX_FIELDS=new Set(["slug","filePath","title","links","tags","content","richContent","date","dateFromFrontmatter","description"]);__name(collectContentIndexExtensions,"collectContentIndexExtensions");warned=new Set;__name(warnOnce,"warnOnce");__name(applyContentIndexExtensions,"applyContentIndexExtensions");__name(contentIndexOptions,"contentIndexOptions");__name(prepareContentIndex,"prepareContentIndex");buildTimeDates=new WeakSet;__name(buildTimeDate,"buildTimeDate");__name(entryDate,"entryDate");__name(dateIsFromFrontmatter2,"dateIsFromFrontmatter");frontmatterDates=new WeakSet;__name(buildContentIndex,"buildContentIndex");__name(write2,"write");__name(generateSiteMap,"generateSiteMap");__name(generateRSSFeed,"generateRSSFeed");__name(serializeContentIndex,"serializeContentIndex");ContentIndex=__name(userOpts=>{let opts={...contentIndexDefaults,...userOpts},emitAll=__name(async(ctx,content)=>{let cfg=ctx.cfg.configuration,index=ctx.contentIndex??buildContentIndex(ctx,content,opts);for(let[fullSlug,entry]of index)fullSlug.startsWith("tags/")||(entry.title=slugLabel(fullSlug));let outputs=[];return opts.enableSiteMap&&outputs.push(await write2(ctx,"sitemap",".xml",generateSiteMap(cfg,index))),opts.enableRSS&&outputs.push(await write2(ctx,opts.rssSlug??"index",".xml",generateRSSFeed(cfg,index,opts.rssLimit))),outputs.push(await write2(ctx,joinSegments("static","contentIndex"),".json",serializeContentIndex(index))),outputs},"emitAll"),graphDepsGlobal=`
 (function () {
+  // Wrap the PIXI Application constructor so every graph instance is retained on its canvas.
+  // The graph plugin keeps its PIXI app in a closure; without this the label patch below cannot
+  // reach the scene graph to force labels visible.
+  function retain(app) {
+    if (app && app.canvas) {
+      app.canvas.__pixiApp = app;
+      window.__graphApps = window.__graphApps || [];
+      window.__graphApps.push(app);
+    }
+  }
   function assignPixi(mod) {
-    window.PIXI = mod;
+    var P = mod;
+    if (P && P.Application && !P.Application.__wrapped) {
+      var Orig = P.Application;
+      function Wrapped() {
+        var app = Orig.apply(this, arguments);
+        retain(app);
+        return app;
+      }
+      Wrapped.prototype = Orig.prototype;
+      Object.setPrototypeOf(Wrapped, Orig);
+      Wrapped.__wrapped = true;
+      P.Application = Wrapped;
+    }
+    window.PIXI = P;
   }
   function assignD3(mod) {
     window.d3 = mod;
   }
-  // d3: UMD non-min attaches itself to window.d3; also assign the ESM namespace as a fallback.
+  // Poll until the graph's own classic loader exposes globals, then keep a retained reference.
+  (function watch() {
+    var seen = false;
+    var iv = setInterval(function () {
+      if (window.d3) assignD3(window.d3);
+      if (window.PIXI) {
+        assignPixi(window.PIXI);
+        seen = true;
+      }
+      if (seen) clearInterval(iv);
+    }, 120);
+  })();
   import("https://cdn.jsdelivr.net/npm/d3@7.9.2/+esm").then(assignD3).catch(function () {});
   import("https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/+esm").then(assignPixi).catch(function () {});
 })();
 `,d3ClassicFallback="https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.js",alwaysShowGraphLabels=`
 (function () {
   function findApp(canvas) {
-    var app = canvas.app || (canvas.parentElement && canvas.parentElement.__pixiApp);
+    var app = canvas.__pixiApp || (canvas.parentElement && canvas.parentElement.__pixiApp);
     if (app) return app;
     for (var key in canvas) {
       if (canvas[key] && canvas[key].stage && canvas[key].renderer) return canvas[key];
+    }
+    // Fall back to the retained global list, matching by canvas.
+    var apps = window.__graphApps || [];
+    for (var i = 0; i < apps.length; i++) {
+      if (apps[i] && apps[i].canvas === canvas) return apps[i];
     }
     return null;
   }
@@ -1451,25 +1490,37 @@ header h1 {
     if (!layer) return;
     if (layer.children) layer.children.forEach(function (child) { visit(child); walk(child, visit); });
   }
-  function patchCanvas(canvas) {
+  function patchCanvas(canvas, app) {
+    var resolved = app || findApp(canvas);
+    if (!resolved) return;
     if (canvas.__labelPatched) return;
     canvas.__labelPatched = true;
-    var app = findApp(canvas);
-    if (!app) return;
     var show = function (node) {
       if (node && typeof node.text === "string") {
         node.visible = true;
         if (node.alpha !== undefined) node.alpha = 1;
       }
     };
-    var refresh = function () { walk(app.stage, show); };
+    var refresh = function () { walk(resolved.stage, show); };
     setInterval(refresh, 400);
-    walk(app.stage, show);
+    walk(resolved.stage, show);
   }
   function run() {
+    // If a PIXI app was retained but its canvas was not matched yet, retry the lookup.
+    var apps = window.__graphApps || [];
     document
       .querySelectorAll(".graph-container canvas, .global-graph-container canvas")
-      .forEach(patchCanvas);
+      .forEach(function (canvas) {
+        var app = findApp(canvas);
+        if (!app) {
+          var matched = apps.find(function (a) { return a.canvas === canvas; });
+          if (matched) {
+            canvas.__pixiApp = matched;
+            app = matched;
+          }
+        }
+        if (app) patchCanvas(canvas, app);
+      });
   }
   document.addEventListener("render", run);
   document.addEventListener("nav", run);

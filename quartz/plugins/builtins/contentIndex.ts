@@ -360,13 +360,47 @@ export const ContentIndex: QuartzEmitterPlugin<ContentIndexConfig> = (userOpts) 
  */
 const graphDepsGlobal: string = `
 (function () {
+  // Wrap the PIXI Application constructor so every graph instance is retained on its canvas.
+  // The graph plugin keeps its PIXI app in a closure; without this the label patch below cannot
+  // reach the scene graph to force labels visible.
+  function retain(app) {
+    if (app && app.canvas) {
+      app.canvas.__pixiApp = app;
+      window.__graphApps = window.__graphApps || [];
+      window.__graphApps.push(app);
+    }
+  }
   function assignPixi(mod) {
-    window.PIXI = mod;
+    var P = mod;
+    if (P && P.Application && !P.Application.__wrapped) {
+      var Orig = P.Application;
+      function Wrapped() {
+        var app = Orig.apply(this, arguments);
+        retain(app);
+        return app;
+      }
+      Wrapped.prototype = Orig.prototype;
+      Object.setPrototypeOf(Wrapped, Orig);
+      Wrapped.__wrapped = true;
+      P.Application = Wrapped;
+    }
+    window.PIXI = P;
   }
   function assignD3(mod) {
     window.d3 = mod;
   }
-  // d3: UMD non-min attaches itself to window.d3; also assign the ESM namespace as a fallback.
+  // Poll until the graph's own classic loader exposes globals, then keep a retained reference.
+  (function watch() {
+    var seen = false;
+    var iv = setInterval(function () {
+      if (window.d3) assignD3(window.d3);
+      if (window.PIXI) {
+        assignPixi(window.PIXI);
+        seen = true;
+      }
+      if (seen) clearInterval(iv);
+    }, 120);
+  })();
   import("https://cdn.jsdelivr.net/npm/d3@7.9.2/+esm").then(assignD3).catch(function () {});
   import("https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/+esm").then(assignPixi).catch(function () {});
 })();
@@ -391,10 +425,15 @@ const d3ClassicFallback: string =
 const alwaysShowGraphLabels: string = `
 (function () {
   function findApp(canvas) {
-    var app = canvas.app || (canvas.parentElement && canvas.parentElement.__pixiApp);
+    var app = canvas.__pixiApp || (canvas.parentElement && canvas.parentElement.__pixiApp);
     if (app) return app;
     for (var key in canvas) {
       if (canvas[key] && canvas[key].stage && canvas[key].renderer) return canvas[key];
+    }
+    // Fall back to the retained global list, matching by canvas.
+    var apps = window.__graphApps || [];
+    for (var i = 0; i < apps.length; i++) {
+      if (apps[i] && apps[i].canvas === canvas) return apps[i];
     }
     return null;
   }
@@ -402,25 +441,37 @@ const alwaysShowGraphLabels: string = `
     if (!layer) return;
     if (layer.children) layer.children.forEach(function (child) { visit(child); walk(child, visit); });
   }
-  function patchCanvas(canvas) {
+  function patchCanvas(canvas, app) {
+    var resolved = app || findApp(canvas);
+    if (!resolved) return;
     if (canvas.__labelPatched) return;
     canvas.__labelPatched = true;
-    var app = findApp(canvas);
-    if (!app) return;
     var show = function (node) {
       if (node && typeof node.text === "string") {
         node.visible = true;
         if (node.alpha !== undefined) node.alpha = 1;
       }
     };
-    var refresh = function () { walk(app.stage, show); };
+    var refresh = function () { walk(resolved.stage, show); };
     setInterval(refresh, 400);
-    walk(app.stage, show);
+    walk(resolved.stage, show);
   }
   function run() {
+    // If a PIXI app was retained but its canvas was not matched yet, retry the lookup.
+    var apps = window.__graphApps || [];
     document
       .querySelectorAll(".graph-container canvas, .global-graph-container canvas")
-      .forEach(patchCanvas);
+      .forEach(function (canvas) {
+        var app = findApp(canvas);
+        if (!app) {
+          var matched = apps.find(function (a) { return a.canvas === canvas; });
+          if (matched) {
+            canvas.__pixiApp = matched;
+            app = matched;
+          }
+        }
+        if (app) patchCanvas(canvas, app);
+      });
   }
   document.addEventListener("render", run);
   document.addEventListener("nav", run);
