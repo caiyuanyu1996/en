@@ -349,20 +349,35 @@ export const ContentIndex: QuartzEmitterPlugin<ContentIndexConfig> = (userOpts) 
 /**
  * The bundled graph plugin loads its d3/pixi deps from jsDelivr with a classic `<script>` tag,
  * but the pinned builds are bare ESM/global-free bundles, so `window.d3` / `window.PIXI` stay
- * undefined and the graph bails out with "Graph could not load". This module script runs in the
- * `<head>` before the graph's own afterDOMReady script, imports the ESM builds and assigns them
- * to the globals the graph reads. A module import is evaluated before any classic afterDOMReady
- * script in body order.
+ * undefined and the graph bails out with "Graph could not load". This beforeDOMReady classic
+ * script pulls the ESM builds and assigns them to the globals the graph reads:
+ *   - d3 non-min keeps the UMD `factory(global.d3 = {})` branch and attaches `window.d3`.
+ *   - pixi v8 has no global build, so we import its ESM namespace and expose it as `window.PIXI`
+ *     (the plugin only touches stable top-level exports: Application/Container/Graphics/Text/
+ *     Ticker and their v8 constructor/object API).
+ * A promise race is harmless: if the graph's own classic loader runs first it replaces the
+ * globals, otherwise the ESM assignment wins; whichever loads last just needs the deps present.
  */
 const graphDepsGlobal: string = `
-Promise.all([
-  import("https://cdn.jsdelivr.net/npm/d3@7.9.2/+esm"),
-  import("https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/+esm"),
-]).then(function (mods) {
-  window.d3 = mods[0];
-  window.PIXI = mods[1];
-});
+(function () {
+  function assignPixi(mod) {
+    window.PIXI = mod;
+  }
+  function assignD3(mod) {
+    window.d3 = mod;
+  }
+  // d3: UMD non-min attaches itself to window.d3; also assign the ESM namespace as a fallback.
+  import("https://cdn.jsdelivr.net/npm/d3@7.9.2/+esm").then(assignD3).catch(function () {});
+  import("https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/+esm").then(assignPixi).catch(function () {});
+})();
 `
+
+/**
+ * UMD d3 classic script kept as a fallback: the ESM import above can be CSP/offline-blocked,
+ * while this non-min UMD build writes to window.d3 on its own.
+ */
+const d3ClassicFallback: string =
+  "https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.js"
 
 /**
  * Postscript that forces every graph node label to stay visible.
@@ -398,7 +413,8 @@ const alwaysShowGraphLabels: string = `
         if (node.alpha !== undefined) node.alpha = 1;
       }
     };
-    setInterval(function () { walk(app.stage, show); }, 400);
+    var refresh = function () { walk(app.stage, show); };
+    setInterval(refresh, 400);
     walk(app.stage, show);
   }
   function run() {
@@ -418,6 +434,12 @@ const alwaysShowGraphLabels: string = `
     partialEmit: (ctx, content) => emitAll(ctx, content),
     externalResources: () => ({
       js: [
+        {
+          loadTime: "beforeDOMReady",
+          contentType: "external",
+          src: d3ClassicFallback,
+          spaPreserve: true,
+        },
         {
           loadTime: "beforeDOMReady",
           contentType: "inline",

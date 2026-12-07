@@ -1,0 +1,1 @@
+(function(){(function(){function i(n){window.PIXI=n}function t(n){window.d3=n}import("https://cdn.jsdelivr.net/npm/d3@7.9.2/+esm").then(t).catch(function(){}),import("https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/+esm").then(i).catch(function(){})})()})();
