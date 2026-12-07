@@ -391,6 +391,16 @@ function trySymlink(target: string, linkPath: string): void {
     fs.symlinkSync(target, linkPath, "dir")
   } catch (err: unknown) {
     if ((err as NodeJS.ErrnoException).code === "EEXIST") return
+    // Symlinks (incl. relative ones) need elevated / developer-mode privileges on Windows.
+    // Fall back to a recursive copy so peer deps still resolve without symlink rights.
+    if ((err as NodeJS.ErrnoException).code === "EPERM") {
+      const absTarget = path.isAbsolute(target) ? target : path.resolve(path.dirname(linkPath), target)
+      if (fs.existsSync(absTarget)) {
+        fs.cpSync(absTarget, linkPath, { recursive: true })
+        return
+      }
+      throw err
+    }
     throw err
   }
 }
@@ -405,14 +415,16 @@ export function linkPeerDependencies(pluginDir: string): void {
 
   // .quartz/plugins/<name>, or .quartz/plugins/@scope/<name> for a pinned npm plugin
   const scoped = path.basename(path.dirname(pluginDir)).startsWith("@")
-  const quartzRoot = path.resolve(
-    pluginDir,
-    ...(scoped ? ["..", "..", "..", ".."] : ["..", "..", ".."]),
-  )
+  const isSymlink = fs.lstatSync(pluginDir).isSymbolicLink()
+  // For copied (non-symlink) local installs, realpath stays inside .quartz/plugins and the
+  // relative ".." walk misses the host node_modules; anchor the host root to cwd instead.
+  const quartzRoot = isSymlink
+    ? path.resolve(pluginDir, ...(scoped ? ["..", "..", "..", ".."] : ["..", "..", ".."]))
+    : process.cwd()
   const hostNodeModules = path.join(quartzRoot, "node_modules")
   // a local plugin is a symlink; relative links made through it would dangle
   const realDir = fs.realpathSync(pluginDir)
-  const local = fs.lstatSync(pluginDir).isSymbolicLink()
+  const local = isSymlink
 
   for (const peerName of Object.keys(peers)) {
     const peerNodeModulesPath = path.join(realDir, "node_modules", ...peerName.split("/"))
@@ -570,7 +582,17 @@ export async function installPlugin(
       console.log(styleText("cyan", `→`), `Linking ${spec.name} from ${spec.repo}...`)
     }
 
-    fs.symlinkSync(spec.repo, pluginDir, "dir")
+    // Windows sandboxed / non-elevated shells often cannot create directory symlinks
+    // (EPERM). Prefer the symlink; on failure fall back to a recursive directory copy
+    // so local plugin sources still resolve on machines without developer mode.
+    try {
+      fs.symlinkSync(spec.repo, pluginDir, "dir")
+    } catch (symlinkErr) {
+      if ((symlinkErr as NodeJS.ErrnoException).code !== "EPERM") throw symlinkErr
+      fs.cpSync(spec.repo, pluginDir, { recursive: true })
+      // linkPeerDependencies later walks realpathSync(pluginDir); a copy resolves to the
+      // cached .quartz copy, so compute the peer host dir from cwd instead.
+    }
 
     if (options.verbose) {
       console.log(styleText("green", `✓`), `Linked ${spec.name}`)

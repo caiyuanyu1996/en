@@ -384,6 +384,14 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
 
       const prescript = await joinScripts(componentResources.beforeDOMLoaded)
 
+      // The final afterDOMLoaded chunk is the SPA router. It must run as a classic script
+      // so its window.addCleanup / window.spaNavigate assignments reach the page global;
+      // the production orchestrator imports only the preceding component chunks as ESM.
+      const routerChunkName =
+        componentResources.afterDOMLoaded.length > 0
+          ? `static/scripts/script-${componentResources.afterDOMLoaded.length - 1}-${hashContent(componentResources.afterDOMLoaded[componentResources.afterDOMLoaded.length - 1])}.js`
+          : null
+
       let postscript: string
       if (!useHashing) {
         // Serve mode: monolithic IIFE bundle for fast rebuilds
@@ -411,17 +419,17 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
         }
 
         // Generate orchestrator: import all component scripts in parallel,
-        // then import SPA router last (it dispatches the initial nav event)
+        // then load the SPA router last (it dispatches the initial nav event).
+        // In production these chunks would otherwise run as ESM modules, whose
+        // assignments to `window.addCleanup` / `window.spaNavigate` never reach the
+        // page global; so the router chunk is emitted as a plain classic script and
+        // loaded with a classic <script> tag at the very end of the HTML body.
         const componentImports = scriptFilenames
           .slice(0, -1)
           .map((f) => `import("./${f}")`)
           .join(",\n  ")
 
-        const spaImport = `await import("./${scriptFilenames[scriptFilenames.length - 1]}");`
-
-        postscript = [`await Promise.all([\n  ${componentImports}\n]);`, spaImport]
-          .filter(Boolean)
-          .join("\n")
+        postscript = [`await Promise.all([\n  ${componentImports}\n]);`].join("\n")
       }
 
       const lightningTargets = {
@@ -535,6 +543,7 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
         "index.css": `${cssSlug}.css`,
         "prescript.js": `${prescriptSlug}.js`,
         "postscript.js": `${postscriptSlug}.js`,
+        ...(routerChunkName ? { "routerChunk": routerChunkName } : {}),
       }
 
       yield write({

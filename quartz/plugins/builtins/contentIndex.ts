@@ -360,35 +360,6 @@ export const ContentIndex: QuartzEmitterPlugin<ContentIndexConfig> = (userOpts) 
  */
 const graphDepsGlobal: string = `
 (function () {
-  function retain(app) {
-    if (app && app.canvas) {
-      app.canvas.__pixiApp = app;
-      window.__graphApps = window.__graphApps || [];
-      window.__graphApps.push(app);
-    }
-  }
-  function wrapAppClass(origApp) {
-    if (!origApp || origApp.__wrapped) return origApp
-    function Wrapped() {
-      var app = Reflect.construct(origApp, arguments)
-      // Do NOT read app.canvas before init() resolves: the v8 canvas getter dereferences the
-      // not-yet-created renderer and throws. Retain the reference only inside the init wrapper.
-      if (app && typeof app.init === "function") {
-        var origInit = app.init.bind(app)
-        app.init = function (opts) {
-          return origInit(opts).then(function () {
-            retain(app)
-            return app
-          })
-        }
-      }
-      return app
-    }
-    Wrapped.prototype = origApp.prototype
-    Object.setPrototypeOf(Wrapped, origApp)
-    Wrapped.__wrapped = true
-    return Wrapped
-  }
   function assignPixi(mod) {
     // Copy the frozen ESM namespace into a plain mutable object so downstream code can replace
     // exports; the namespace itself rejects property writes ("Cannot assign to property
@@ -397,17 +368,37 @@ const graphDepsGlobal: string = `
       acc[k] = mod[k]
       return acc
     }, {})
-    P.Application = wrapAppClass(P.Application)
-    window.PIXI = P
+    // Do NOT wrap P.Application here. The graph chunk constructs it with the new operator, and v8's
+    // Application is itself a thin wrapper around its internal init pipeline; a second
+    // Reflect.construct-based layer recurses through that pipeline and throws
+    // "Maximum call stack size exceeded". Retention of the app reference is handled by the
+    // afterDOMReady patch instead, which matches the retained app to its canvas.
+    // Assign through every available global reference; in some browser worlds the
+    // classic-script window is a different realm, so a plain window.PIXI assignment can
+    // silently land on the wrong object.
+    var globals = [window, globalThis, self, this]
+    for (var gi = 0; gi < globals.length; gi++) {
+      var g = globals[gi]
+      if (!g) continue
+      try {
+        g.PIXI = P
+      } catch (err) {}
+    }
   }
   // The graph plugin loads its own pinned pixi.min.js classic script after our ESM assignment; that
-  // classic build overwrites window.PIXI with its own global. Re-apply the retention wrapper to
-  // whatever Application lands on window.PIXI whenever it changes, so either code path retains apps.
+  // classic build overwrites window.PIXI with its own global. Re-apply the plain namespace copy to
+  // whatever Application lands on window.PIXI whenever it changes; no Application wrapping.
   (function watchPinned() {
     var iv = setInterval(function () {
-      var P = window.PIXI
-      if (P && P.Application && !P.Application.__wrapped) {
-        window.PIXI.Application = wrapAppClass(P.Application)
+      var sources = [window, globalThis, self]
+      for (var si = 0; si < sources.length; si++) {
+        var P = sources[si] && sources[si].PIXI
+        if (P && P.Application && P.Application.__wrapped) {
+          try {
+            // Unwrap: the wrapped ctor only existed to retain the app, which is now unnecessary.
+            P.Application = P.Application.prototype.constructor || P.Application
+          } catch (err) {}
+        }
       }
     }, 100)
   })()
@@ -418,10 +409,32 @@ const graphDepsGlobal: string = `
       acc[k] = mod[k]
       return acc
     }, {})
-    window.d3 = D
+    var globals = [window, globalThis, self, this]
+    for (var gi = 0; gi < globals.length; gi++) {
+      var g = globals[gi]
+      if (!g) continue
+      try {
+        g.d3 = D
+      } catch (err) {}
+    }
   }
   import("https://cdn.jsdelivr.net/npm/d3@7.9.2/+esm").then(assignD3).catch(function () {});
   import("https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/+esm").then(assignPixi).catch(function () {});
+
+  // Mirror every assigned dependency onto globalThis/self as well: the graph chunk (a
+  // production ESM module) reads window.d3 / window.PIXI, and in some browser worlds the
+  // classic-script realm and the module realm expose different global objects.
+  setInterval(function () {
+    var sources = [window, globalThis, self]
+    for (var si = 0; si < sources.length; si++) {
+      var s = sources[si]
+      if (!s) continue
+      try {
+        if (s.d3) { window.d3 = window.d3 || s.d3; globalThis.d3 = globalThis.d3 || s.d3; self.d3 = self.d3 || s.d3 }
+        if (s.PIXI) { window.PIXI = window.PIXI || s.PIXI; globalThis.PIXI = globalThis.PIXI || s.PIXI; self.PIXI = self.PIXI || s.PIXI }
+      } catch (err) {}
+    }
+  }, 100)
 })();
 `
 
@@ -432,71 +445,9 @@ const graphDepsGlobal: string = `
 const d3ClassicFallback: string =
   "https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.js"
 
-/**
- * Postscript that forces every graph node label to stay visible.
- *
- * The bundled graph plugin only creates/shows a PIXI text label inside its tick loop when the
- * node is within the viewport AND its hover/reveal factor `fu > 0`; otherwise it hides the
- * label. Its closure-local state is not reachable from the page. This patch re-runs after the
- * graph's own script: it walks every PIXI scene-graph text object via the canvas' PIXI app and
- * keeps labels visible. It re-applies after SPA `nav`/`render`.
- */
-const alwaysShowGraphLabels: string = `
-(function () {
-  function findApp(canvas) {
-    var app = canvas.__pixiApp || (canvas.parentElement && canvas.parentElement.__pixiApp);
-    if (app) return app;
-    for (var key in canvas) {
-      if (canvas[key] && canvas[key].stage && canvas[key].renderer) return canvas[key];
-    }
-    // Fall back to the retained global list, matching by canvas.
-    var apps = window.__graphApps || [];
-    for (var i = 0; i < apps.length; i++) {
-      if (apps[i] && apps[i].canvas === canvas) return apps[i];
-    }
-    return null;
-  }
-  function walk(layer, visit) {
-    if (!layer) return;
-    if (layer.children) layer.children.forEach(function (child) { visit(child); walk(child, visit); });
-  }
-  function patchCanvas(canvas, app) {
-    var resolved = app || findApp(canvas);
-    if (!resolved) return;
-    if (canvas.__labelPatched) return;
-    canvas.__labelPatched = true;
-    var show = function (node) {
-      if (node && typeof node.text === "string") {
-        node.visible = true;
-        if (node.alpha !== undefined) node.alpha = 1;
-      }
-    };
-    var refresh = function () { walk(resolved.stage, show); };
-    setInterval(refresh, 400);
-    walk(resolved.stage, show);
-  }
-  function run() {
-    // If a PIXI app was retained but its canvas was not matched yet, retry the lookup.
-    var apps = window.__graphApps || [];
-    document
-      .querySelectorAll(".graph-container canvas, .global-graph-container canvas")
-      .forEach(function (canvas) {
-        var app = findApp(canvas);
-        if (!app) {
-          var matched = apps.find(function (a) { return a.canvas === canvas; });
-          if (matched) {
-            canvas.__pixiApp = matched;
-            app = matched;
-          }
-        }
-        if (app) patchCanvas(canvas, app);
-      });
-  }
-  document.addEventListener("render", run);
-  document.addEventListener("nav", run);
-  setTimeout(run, 1500);
-})();
-`
+  // Label visibility / focus dimming is handled inside the local graph plugin's own tick loop
+  // (quartz/plugins/graph): labels are always solid when nothing is focused, and fade to 0.2
+  // for nodes not directly linked to the focused node. No postscript needed.
 
   return {
     name: "ContentIndex",
@@ -515,12 +466,6 @@ const alwaysShowGraphLabels: string = `
           contentType: "inline",
           spaPreserve: true,
           script: graphDepsGlobal,
-        },
-        {
-          loadTime: "afterDOMReady",
-          contentType: "inline",
-          spaPreserve: true,
-          script: alwaysShowGraphLabels,
         },
       ],
     }),

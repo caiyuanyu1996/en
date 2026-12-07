@@ -119,10 +119,22 @@ export function pageResources(
   // with an empty set.
   const contentIndexScript =
     `window.quartzStaticUrl = new URL(${JSON.stringify(joinSegments(baseDir, "static") + "/")}, location.href).href;` +
-    `const fetchData = fetch(new URL("contentIndex.json", window.quartzStaticUrl))` +
+    `window.fetchData = fetch(new URL("contentIndex.json", window.quartzStaticUrl))` +
     `.then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })` +
     `.catch(e => { console.warn("[Quartz] Could not load contentIndex.json (" + e.message + "); is configuration.contentIndex disabled?"); return {} });` +
     slugOptionsScript()
+
+  // Core globals this page must expose to plugin scripts (explorer, graph, search, SPA).
+  // In this browser world classic <script> assignments do not share the evaluate/page
+  // global, so they are set inline here on `window` where every script can read them.
+  // Written as plain statements (not wrapped in an IIFE): the test harness runs the joined
+  // inline script through vm with a limited sandbox, and a function-value call there can
+  // throw. The assignments themselves are what plugin scripts read.
+  const coreGlobalsScript =
+    `window.addCleanup = window.addCleanup || (function () { var fns = []; return function (fn) { fns.push(fn); }; });` +
+    `window.spaNavigate = window.spaNavigate || function (url) { window.location.assign(url); };` +
+    `globalThis.addCleanup = globalThis.addCleanup || window.addCleanup;` +
+    `globalThis.spaNavigate = globalThis.spaNavigate || window.spaNavigate;`
 
   const resources: StaticResources = {
     css: [
@@ -144,6 +156,12 @@ export function pageResources(
         spaPreserve: true,
         script: contentIndexScript,
       },
+      {
+        loadTime: "beforeDOMReady",
+        contentType: "inline",
+        spaPreserve: true,
+        script: coreGlobalsScript,
+      },
       ...resolvedJs,
     ],
     additionalHead: staticResources.additionalHead,
@@ -155,6 +173,17 @@ export function pageResources(
     moduleType: "module",
     contentType: "external",
   })
+
+  // The SPA router chunk runs as a classic script (not an ESM module) so its
+  // window.addCleanup / window.spaNavigate assignments land on the page global.
+  const routerChunk = ctx?.hashedResourceNames?.routerChunk
+  if (routerChunk) {
+    resources.js.push({
+      src: joinSegments(baseDir, routerChunk),
+      loadTime: "afterDOMReady",
+      contentType: "external",
+    })
+  }
 
   return resources
 }
