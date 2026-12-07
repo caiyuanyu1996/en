@@ -4,6 +4,18 @@ import { fetchCanonical } from "./util"
 
 // adapted from `micromorph`
 // https://github.com/natemoo-re/micromorph
+
+// Some embedded/headless renderers expose `window.customElements` as a null native getter
+// (no setter) while the `CustomElementRegistry` constructor itself still works. If that
+// happens, fall back to a standalone registry instance so the route-announcer definition
+// below does not throw `Cannot read properties of null (reading 'get')`.
+const ceRegistry =
+  typeof window !== "undefined" && window.customElements
+    ? window.customElements
+    : typeof CustomElementRegistry !== "undefined"
+      ? new CustomElementRegistry()
+      : undefined
+
 const NODE_TYPE_ELEMENT = 1
 let announcer = document.createElement("route-announcer")
 const isElement = (target: EventTarget | null): target is Element =>
@@ -315,7 +327,7 @@ function createRouter() {
 createRouter()
 notifyNav(getFullSlug(window))
 
-if (!customElements.get("route-announcer")) {
+if (ceRegistry && !ceRegistry.get("route-announcer")) {
   const attrs = {
     "aria-live": "assertive",
     "aria-atomic": "true",
@@ -323,7 +335,7 @@ if (!customElements.get("route-announcer")) {
       "position: absolute; left: 0; top: 0; clip: rect(0 0 0 0); clip-path: inset(50%); overflow: hidden; white-space: nowrap; width: 1px; height: 1px",
   }
 
-  customElements.define(
+  ceRegistry.define(
     "route-announcer",
     class RouteAnnouncer extends HTMLElement {
       constructor() {
