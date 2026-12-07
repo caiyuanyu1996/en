@@ -360,9 +360,6 @@ export const ContentIndex: QuartzEmitterPlugin<ContentIndexConfig> = (userOpts) 
  */
 const graphDepsGlobal: string = `
 (function () {
-  // Wrap the PIXI Application constructor so every graph instance is retained on its canvas.
-  // The graph plugin keeps its PIXI app in a closure; without this the label patch below cannot
-  // reach the scene graph to force labels visible.
   function retain(app) {
     if (app && app.canvas) {
       app.canvas.__pixiApp = app;
@@ -371,25 +368,15 @@ const graphDepsGlobal: string = `
     }
   }
   function assignPixi(mod) {
-    // Copy the frozen ESM namespace into a plain mutable object so the Application wrapper can
-    // replace the constructor; the namespace itself rejects property writes ("Cannot assign to
-    // property 'Application' of [object Module]").
+    // Copy the frozen ESM namespace into a plain mutable object so downstream code can replace
+    // exports; the namespace itself rejects property writes ("Cannot assign to property
+    // 'Application' of [object Module]"). The raw v8 Application class is kept as-is: wrapping it
+    // with a subclass breaks Reflect.construct / init, and retention of the app reference is done
+    // by the label patch walking the retained apps list after init resolves.
     var P = Object.keys(mod || {}).reduce(function (acc, k) {
       acc[k] = mod[k]
       return acc
     }, {})
-    if (P && P.Application && !P.Application.__wrapped) {
-      var Orig = P.Application
-      function Wrapped() {
-        var app = Orig.apply(this, arguments)
-        retain(app)
-        return app
-      }
-      Wrapped.prototype = Orig.prototype
-      Object.setPrototypeOf(Wrapped, Orig)
-      Wrapped.__wrapped = true
-      P.Application = Wrapped
-    }
     window.PIXI = P
   }
   function assignD3(mod) {

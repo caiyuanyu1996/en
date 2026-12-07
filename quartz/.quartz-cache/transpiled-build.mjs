@@ -1427,9 +1427,6 @@ header h1 {
     </channel>
   </rss>`}function serializeContentIndex(idx){let simplified=Object.fromEntries(Array.from(idx).map(([slug,{date,description:_description,...rest}])=>date instanceof Date&&!isNaN(date.getTime())&&!buildTimeDates.has(date)?[slug,frontmatterDates.has(date)?{...rest,date:date.toISOString(),dateFromFrontmatter:!0}:{...rest,date:date.toISOString()}]:[slug,rest]));return JSON.stringify(simplified)}var contentIndexDefaults,CORE_CONTENT_INDEX_FIELDS,warned,buildTimeDates,frontmatterDates,ContentIndex,init_contentIndex=__esm({"quartz/plugins/builtins/contentIndex.ts"(){"use strict";init_dates();init_escape();init_i18n();init_path();contentIndexDefaults={enableSiteMap:!0,enableRSS:!0,rssLimit:10,rssFullHtml:!1,rssSlug:"index",includeEmptyFiles:!0};__name(slugLabel,"slugLabel");CORE_CONTENT_INDEX_FIELDS=new Set(["slug","filePath","title","links","tags","content","richContent","date","dateFromFrontmatter","description"]);__name(collectContentIndexExtensions,"collectContentIndexExtensions");warned=new Set;__name(warnOnce,"warnOnce");__name(applyContentIndexExtensions,"applyContentIndexExtensions");__name(contentIndexOptions,"contentIndexOptions");__name(prepareContentIndex,"prepareContentIndex");buildTimeDates=new WeakSet;__name(buildTimeDate,"buildTimeDate");__name(entryDate,"entryDate");__name(dateIsFromFrontmatter2,"dateIsFromFrontmatter");frontmatterDates=new WeakSet;__name(buildContentIndex,"buildContentIndex");__name(write2,"write");__name(generateSiteMap,"generateSiteMap");__name(generateRSSFeed,"generateRSSFeed");__name(serializeContentIndex,"serializeContentIndex");ContentIndex=__name(userOpts=>{let opts={...contentIndexDefaults,...userOpts},emitAll=__name(async(ctx,content)=>{let cfg=ctx.cfg.configuration,index=ctx.contentIndex??buildContentIndex(ctx,content,opts);for(let[fullSlug,entry]of index)fullSlug.startsWith("tags/")||(entry.title=slugLabel(fullSlug));let outputs=[];return opts.enableSiteMap&&outputs.push(await write2(ctx,"sitemap",".xml",generateSiteMap(cfg,index))),opts.enableRSS&&outputs.push(await write2(ctx,opts.rssSlug??"index",".xml",generateRSSFeed(cfg,index,opts.rssLimit))),outputs.push(await write2(ctx,joinSegments("static","contentIndex"),".json",serializeContentIndex(index))),outputs},"emitAll"),graphDepsGlobal=`
 (function () {
-  // Wrap the PIXI Application constructor so every graph instance is retained on its canvas.
-  // The graph plugin keeps its PIXI app in a closure; without this the label patch below cannot
-  // reach the scene graph to force labels visible.
   function retain(app) {
     if (app && app.canvas) {
       app.canvas.__pixiApp = app;
@@ -1438,25 +1435,15 @@ header h1 {
     }
   }
   function assignPixi(mod) {
-    // Copy the frozen ESM namespace into a plain mutable object so the Application wrapper can
-    // replace the constructor; the namespace itself rejects property writes ("Cannot assign to
-    // property 'Application' of [object Module]").
+    // Copy the frozen ESM namespace into a plain mutable object so downstream code can replace
+    // exports; the namespace itself rejects property writes ("Cannot assign to property
+    // 'Application' of [object Module]"). The raw v8 Application class is kept as-is: wrapping it
+    // with a subclass breaks Reflect.construct / init, and retention of the app reference is done
+    // by the label patch walking the retained apps list after init resolves.
     var P = Object.keys(mod || {}).reduce(function (acc, k) {
       acc[k] = mod[k]
       return acc
     }, {})
-    if (P && P.Application && !P.Application.__wrapped) {
-      var Orig = P.Application
-      function Wrapped() {
-        var app = Orig.apply(this, arguments)
-        retain(app)
-        return app
-      }
-      Wrapped.prototype = Orig.prototype
-      Object.setPrototypeOf(Wrapped, Orig)
-      Wrapped.__wrapped = true
-      P.Application = Wrapped
-    }
     window.PIXI = P
   }
   function assignD3(mod) {
