@@ -43,6 +43,14 @@ export const contentIndexDefaults: Required<Omit<ContentIndexConfig, "enabled" |
 
 export type ContentIndexMap = Map<FullSlug, ContentDetails>
 
+/** Last slug segment (`ads/conversion-value` -> `conversion-value`) used as the graph/sidebar label. */
+function slugLabel(fullSlug: string): string {
+  const simple = simplifySlug(fullSlug)
+  if (simple === "/" || simple === "") return "index"
+  const segments = simple.split("/").filter(Boolean)
+  return segments[segments.length - 1] ?? simple
+}
+
 /** Fields core writes for every entry (not overridable by extensions). */
 export const CORE_CONTENT_INDEX_FIELDS = new Set([
   "slug",
@@ -303,6 +311,16 @@ export const ContentIndex: QuartzEmitterPlugin<ContentIndexConfig> = (userOpts) 
     // Reuse the index the emit phase prepared for this build (same content), else build it.
     const index =
       (ctx.contentIndex as ContentIndexMap | undefined) ?? buildContentIndex(ctx, content, opts)
+
+    // Graph / explorer sidebar labels resolve the entry `title`. Replace them with the short
+    // English slug segment so the graph reads like Obsidian filenames; page body H1 still comes
+    // from frontmatter.title (article-title component), so long Chinese headings are kept on
+    // the page itself. Tag pages keep their `#tag` labels.
+    for (const [fullSlug, entry] of index) {
+      if (fullSlug.startsWith("tags/")) continue
+      entry.title = slugLabel(fullSlug)
+    }
+
     const outputs: FilePath[] = []
     if (opts.enableSiteMap) {
       outputs.push(await write(ctx, "sitemap", ".xml", generateSiteMap(cfg, index)))
@@ -328,9 +346,67 @@ export const ContentIndex: QuartzEmitterPlugin<ContentIndexConfig> = (userOpts) 
     return outputs
   }
 
+/**
+ * Postscript that forces every graph node label to stay visible.
+ *
+ * The bundled graph plugin only creates/shows a PIXI text label inside its tick loop when the
+ * node is within the viewport AND its hover/reveal factor `fu > 0`; otherwise it hides the
+ * label. Its closure-local state is not reachable from the page. This patch re-runs after the
+ * graph's own script: it walks every PIXI scene-graph text object via the canvas' PIXI app and
+ * keeps labels visible. It re-applies after SPA `nav`/`render`.
+ */
+const alwaysShowGraphLabels: string = `
+(function () {
+  function findApp(canvas) {
+    var app = canvas.app || (canvas.parentElement && canvas.parentElement.__pixiApp);
+    if (app) return app;
+    for (var key in canvas) {
+      if (canvas[key] && canvas[key].stage && canvas[key].renderer) return canvas[key];
+    }
+    return null;
+  }
+  function walk(layer, visit) {
+    if (!layer) return;
+    if (layer.children) layer.children.forEach(function (child) { visit(child); walk(child, visit); });
+  }
+  function patchCanvas(canvas) {
+    if (canvas.__labelPatched) return;
+    canvas.__labelPatched = true;
+    var app = findApp(canvas);
+    if (!app) return;
+    var show = function (node) {
+      if (node && typeof node.text === "string") {
+        node.visible = true;
+        if (node.alpha !== undefined) node.alpha = 1;
+      }
+    };
+    setInterval(function () { walk(app.stage, show); }, 400);
+    walk(app.stage, show);
+  }
+  function run() {
+    document
+      .querySelectorAll(".graph-container canvas, .global-graph-container canvas")
+      .forEach(patchCanvas);
+  }
+  document.addEventListener("render", run);
+  document.addEventListener("nav", run);
+  setTimeout(run, 1500);
+})();
+`
+
   return {
     name: "ContentIndex",
     emit: (ctx, content) => emitAll(ctx, content),
     partialEmit: (ctx, content) => emitAll(ctx, content),
+    externalResources: () => ({
+      js: [
+        {
+          loadTime: "afterDOMReady",
+          contentType: "inline",
+          spaPreserve: true,
+          script: alwaysShowGraphLabels,
+        },
+      ],
+    }),
   }
 }
