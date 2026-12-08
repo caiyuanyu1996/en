@@ -4,13 +4,13 @@ publish: true
 date: 2026-12-08
 ---
 
-Three layers decide whether a sentence is **correct**, **guessable**, and **natural**. This site is organised around them.
+Three layers decide whether a sentence is **correct**, **guessable**, and **natural**. Grammar and pronunciation live here; vocabulary has its own dedicated site.
 
 ## Start here
 
 - [[grammar/index|Grammar]] — tense, articles, agreement: the rules that break sentences
-- [[roots/index|Word Roots & Affixes]] — decode unfamiliar words instead of memorising them
 - [[pronunciation/index|Pronunciation]] — stress, intonation, connected speech
+- [Word Notes](https://word.caiyuanyu.cc/) — prefixes, roots, suffixes and one page per word, on a dedicated vocabulary site
 
 ## How to use this site
 

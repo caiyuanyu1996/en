@@ -207,6 +207,7 @@ plugins:
       links:
         "博客": https://caiyuanyu.cc
         "GitHub": https://github.com/caiyuanyu1996
+        "Word Notes": https://word.caiyuanyu.cc
     layout:
       position: footer
       priority: 50
