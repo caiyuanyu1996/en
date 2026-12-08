@@ -1,25 +1,19 @@
 ---
-title: 笔记总入口
+title: English Notes
 publish: true
+date: 2026-12-08
 ---
-按主题往下走，每一篇都能顺着链接跳转，也能从页面底部的反向链接走回来。
 
-这里是我的 Obsidian 笔记库，正式的长文和作品在 [caiyuanyu.cc](https://caiyuanyu.cc)。
+Three layers decide whether a sentence is **correct**, **guessable**, and **natural**. This site is organised around them.
 
-## 广告投放
+## Start here
 
-- [[ads-moc|Google Ads 知识地图]] —— 标签、事件、跟踪模板、转化价值，一条完整的追踪链
+- [[grammar/index|Grammar]] — tense, articles, agreement: the rules that break sentences
+- [[roots/index|Word Roots & Affixes]] — decode unfamiliar words instead of memorising them
+- [[pronunciation/index|Pronunciation]] — stress, intonation, connected speech
 
-## WordPress
+## How to use this site
 
-- [[wp-moc|WordPress 知识地图]] —— ACF、MFB、CBB 三层分工，区块 JSON 的坑，菜单维护
+Each section has a map of contents. Notes link to each other, so you can follow a thread from a rule to the sound it produces — for example from [[tenses-overview|tense forms]] to [[sentence-stress|where the stress falls]] when you actually say the sentence.
 
-## 技术
-
-- [[seo-basics|SEO 是怎么运作的]] —— 爬取、索引、服务三步
-- [[cart-button|Shopify 购物车按钮配色]]
-- [[grid-css|YouTube 网格布局 CSS]]
-
-## 本站
-
-- [[write-notes|记笔记和发布的流程]] —— 这个站点是怎么写、怎么上线的
+Everything here is written as a working note, not a textbook chapter: short rules, contrast tables, and the mistakes that keep coming back.

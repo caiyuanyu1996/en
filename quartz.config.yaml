@@ -1,14 +1,14 @@
 # yaml-language-server: $schema=./quartz/plugins/quartz-plugins.schema.json
 configuration:
-  pageTitle: 蔡远玉的笔记
+  pageTitle: English Notes
   pageTitleSuffix: ""
   enableSPA: true
   enablePopovers: true
   prefetch: viewport
   analytics:
     provider: plausible
-  locale: zh-CN
-  baseUrl: notes.caiyuanyu.cc
+  locale: en-US
+  baseUrl: en.caiyuanyu.cc
   ignorePatterns:
     - private
     - templates
