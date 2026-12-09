@@ -41,4 +41,4 @@ The verb agrees with the **subject head**, not the nearest noun:
 - **There is** one leak.
 - **There are** three leaks.
 
-In fast speech "there is" reduces to "there's" even before plurals, which is why the error survives — see [[connected-speech|connected speech]].
+In fast speech "there is" reduces to "there's" even before plurals, which is why the error survives in everyday speech.

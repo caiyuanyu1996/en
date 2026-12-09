@@ -37,4 +37,4 @@ Chinese has no article system, so this is the single most frequent source of "gr
 - **Uncountables refuse a/an**: *advice, information, equipment, research* — "an advice" is always wrong; say "a piece of advice".
 - **the + superlative, the + ordinal**: *the best*, *the first*.
 
-Article choice and stress interact: "**the** problem" points backward at something already named, and that pointing is usually unstressed, while the noun after it carries the beat. See [[sentence-stress|sentence stress]].
+Article choice and stress interact: "**the** problem" points backward at something already named, and that pointing is usually unstressed, while the noun after it carries the beat.

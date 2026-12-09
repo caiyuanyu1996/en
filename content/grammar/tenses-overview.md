@@ -34,4 +34,4 @@ Twelve forms, but only three questions: **when**, **how long**, and **still true
 - "I **am living** in a small town" — temporary, and it invites the question "until when?"
 - "I **have lived** there for years" — the past explains the present.
 
-The choice is not about time, it is about **how the speaker frames** the time. That framing also decides which words get stress when you say it — see [[sentence-stress|sentence stress]].
+The choice is not about time, it is about **how the speaker frames** the time.
