@@ -8,7 +8,7 @@ Grammar decides whether a sentence is **correct** and **guessable**. These notes
 
 ## Start here
 
-- [[grammar/index|Grammar]] — tense, articles, agreement, clauses, verbs: the rules that break sentences
+- Grammar notes — tense, articles, agreement, clauses, verbs, word order: the rules that break sentences
 - [Word Notes](https://word.caiyuanyu.cc/) — prefixes, roots, suffixes and one page per word, on a dedicated vocabulary site
 - [Tone Notes](https://tone.caiyuanyu.cc/) — word stress, sentence rhythm, intonation and connected speech for listening and speaking
 

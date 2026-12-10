@@ -1,12 +1,13 @@
 ---
 title: Grammar
 publish: true
+unlisted: true
 date: 2026-12-08
 tags:
   - grammar
 ---
 
-Grammar is treated here as a small set of decisions that carry most of the meaning. Most errors are not "rules you never learned" — they come from tense choice, article choice, agreement, clause structure, and the form a verb takes inside a sentence.
+> Index note. The grammar notes below are the working set on this site; vocabulary lives on word.caiyuanyu.cc, the sound layer on tone.caiyuanyu.cc. This page is unlisted: other notes do not link back to it, and finer subtopics link to each other directly.
 
 ## Core decisions
 
